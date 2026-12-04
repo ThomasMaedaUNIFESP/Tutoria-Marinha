@@ -32,9 +32,12 @@
                             50:  '#F0F9FF',
                         },
                         mangrove: {
+                            900: '#134E4A',
+                            800: '#115E59',
                             700: '#0F766E',
                             600: '#0D9488',
                             500: '#14B8A6',
+                            200: '#99F6E4',
                             100: '#CCFBF1',
                             50:  '#F0FDFA',
                         },
@@ -858,6 +861,7 @@
                                 3. Os textos e materiais estão claros e fáceis de entender? *
                             </label>
                             <select id="fb-clareza" required class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm focus:outline-none focus:border-ocean-700">
+                                <option value="">Selecione uma opção...</option>
                                 <option value="Muito claros e acessíveis">Muito claros e acessíveis</option>
                                 <option value="Bons, mas podem ter mais exemplos visuais">Bons, mas podem ter mais exemplos visuais</option>
                                 <option value="Um pouco técnicos">Um pouco técnicos</option>
@@ -869,20 +873,35 @@
                             <label class="block text-sm font-semibold text-slate-800 mb-2">
                                 4. Sugestão de tema, dúvida ou comentário para o grupo (opcional)
                             </label>
-                            <textarea id="fb-comentario" rows="3" placeholder="Ex: Gostaria de ver mais informações sobre balneabilidade das praias ou coleta seletiva..." class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm focus:outline-none focus:border-ocean-700"></textarea>
+                            <textarea id="fb-comentario" rows="3" maxlength="1000" placeholder="Ex: Gostaria de ver mais informações sobre balneabilidade das praias ou coleta seletiva..." class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm focus:outline-none focus:border-ocean-700"></textarea>
                         </div>
 
-                        <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-ocean-900 hover:bg-ocean-800 text-white font-display font-bold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <!-- Campo invisível contra robôs: pessoas não veem nem preenchem -->
+                        <div aria-hidden="true" style="position: absolute; left: -9999px;">
+                            <label for="fb-website">Não preencha este campo</label>
+                            <input type="text" id="fb-website" name="website" tabindex="-1" autocomplete="off">
+                        </div>
+
+                        <button id="feedback-submit" type="submit" class="w-full py-3.5 px-6 rounded-xl bg-ocean-900 hover:bg-ocean-800 text-white font-display font-bold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                             <i class="fa-solid fa-paper-plane"></i> Enviar Avaliação
                         </button>
                     </form>
 
                     <!-- Mensagem de Sucesso -->
-                    <div id="feedback-success" class="hidden mt-5 p-4 rounded-2xl bg-mangrove-50 border border-mangrove-200 text-mangrove-800 text-sm flex items-start gap-3">
+                    <div id="feedback-success" role="status" class="hidden mt-5 p-4 rounded-2xl bg-mangrove-50 border border-mangrove-200 text-mangrove-800 text-sm flex items-start gap-3">
                         <i class="fa-solid fa-circle-check text-mangrove-600 text-lg mt-0.5"></i>
                         <div>
                             <strong class="block">Obrigado pela sua contribuição!</strong>
-                            <span>Sua resposta foi registrada no painel de resultados ao lado para apoiar a avaliação do nosso projeto de extensão.</span>
+                            <span>Sua resposta foi registrada e já entra nos resultados ao lado, apoiando a avaliação do nosso projeto de extensão.</span>
+                        </div>
+                    </div>
+
+                    <!-- Mensagem de Erro -->
+                    <div id="feedback-error" role="alert" class="hidden mt-5 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-3">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-lg mt-0.5"></i>
+                        <div>
+                            <strong class="block">Sua avaliação não foi enviada.</strong>
+                            <span id="feedback-error-text"></span>
                         </div>
                     </div>
                 </div>
@@ -945,6 +964,8 @@
                     </p>
                 </div>
 
+                <!-- Colunas Integrantes + Divulgação (6 colunas) -->
+                <div class="md:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-8">
                     <div class="space-y-2">
                         <h4 class="font-display font-bold text-white text-sm uppercase tracking-wider mb-3">Integrantes</h4>
                         <ul class="text-sm text-slate-400 space-y-1.5">
@@ -1102,6 +1123,14 @@
     <!-- JAVASCRIPT: LÓGICA INTERATIVA, CURADORIA E AVALIAÇÃO                  -->
     <!-- ===================================================================== -->
     <script>
+        // =====================================================================
+        // CONFIGURAÇÃO DO FORMULÁRIO DE AVALIAÇÃO
+        // Cole abaixo a URL do App da Web do Google Apps Script (termina em /exec).
+        // Enquanto estiver com o texto de exemplo, o formulário não envia respostas.
+        // Instruções de publicação no início do arquivo Code.gs.
+        // =====================================================================
+        const FEEDBACK_ENDPOINT = 'https://script.google.com/macros/s/AKfycby6eHp880-VhV8deOj786lHdJ9VY8njVIqWTx3KZI7YEyV2p7MnQC696AEdIQJRLh8NTg/exec';
+
         // 1. MENU MOBILE
         const mobileMenuBtn = document.getElementById('mobile-menu-btn');
         const mobileMenu = document.getElementById('mobile-menu');
@@ -1275,10 +1304,10 @@
         function normalizeSearchText(value) {
             return String(value || '')
                 .normalize('NFD')
-                .replace(/[\\u0300-\\u036f]/g, '')
+                .replace(/[\u0300-\u036f]/g, '')
                 .toLocaleLowerCase('pt-BR')
-                .replace(/[^a-z0-9\\s-]/g, ' ')
-                .replace(/\\s+/g, ' ')
+                .replace(/[^a-z0-9\s-]/g, ' ')
+                .replace(/\s+/g, ' ')
                 .trim();
         }
 
@@ -1664,78 +1693,164 @@
             document.getElementById('mat-file').required = isFile;
         }
 
-        // 5. SISTEMA DE AVALIAÇÃO E DEVOLUTIVA (COM DADOS BASE + NOVAS RESPOSTAS)
-        const defaultFeedbackData = {
-            blocks: {
-                "Bloco 1: Ecossistemas": 4,
-                "Bloco 2: Boas Práticas": 7,
-                "Bloco 3: Clima & Resiliência": 5
-            },
-            comments: [
-                { perfil: "Morador(a) da Baixada Santista", text: "Muito bom ter os links organizados em um só lugar, principalmente o checklist de boas práticas!" },
-                { perfil: "Estudante / Pesquisador(a)", text: "A explicação sobre a relação entre restinga, manguezal e ressacas ficou bem clara." }
-            ]
-        };
+        // 5. SISTEMA DE AVALIAÇÃO E DEVOLUTIVA
+        // As respostas são gravadas numa planilha Google pelo Apps Script (Code.gs)
+        // e o painel mostra os totais reais de todos os visitantes.
+        const FEEDBACK_BLOCKS = [
+            { label: 'Bloco 1: Ecossistemas', color: 'bg-sky-400' },
+            { label: 'Bloco 2: Boas Práticas', color: 'bg-teal-400' },
+            { label: 'Bloco 3: Clima & Resiliência', color: 'bg-amber-400' }
+        ];
+        const FEEDBACK_NOT_CONFIGURED_WARNING = 'Formulário de avaliação: cole em FEEDBACK_ENDPOINT a URL do App da Web do Apps Script.';
+        let feedbackSuccessTimer = null;
 
-        let feedbackData = JSON.parse(localStorage.getItem('unifesp_mar_feedback')) || defaultFeedbackData;
+        function isFeedbackConfigured() {
+            return /^https:\/\//.test(FEEDBACK_ENDPOINT.trim());
+        }
 
-        function renderFeedbackDashboard() {
-            const total = Object.values(feedbackData.blocks).reduce((a, b) => a + b, 0);
+        // Comentários vêm de visitantes: nunca inserir como HTML.
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
+        // Envia o JSON só com caracteres ASCII (acentos viram \u00e1 etc.),
+        // para não depender da codificação usada pelo Apps Script.
+        function toAsciiJson(value) {
+            return JSON.stringify(value).replace(/[\u007f-\uffff]/g, char =>
+                '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+        }
+
+        function showFeedbackPanelMessage(html) {
+            document.getElementById('total-responses').textContent = '–';
+            document.getElementById('results-bars').innerHTML = `<p class="text-slate-300 text-xs leading-relaxed">${html}</p>`;
+            document.getElementById('recent-comments').innerHTML = '';
+        }
+
+        function renderFeedbackDashboard(results) {
+            const counts = (results && results.blocos) || {};
+            const total = FEEDBACK_BLOCKS.reduce((sum, block) => sum + (Number(counts[block.label]) || 0), 0);
             document.getElementById('total-responses').textContent = total;
 
-            const barsContainer = document.getElementById('results-bars');
-            const colors = {
-                "Bloco 1: Ecossistemas": "bg-sky-400",
-                "Bloco 2: Boas Práticas": "bg-teal-400",
-                "Bloco 3: Clima & Resiliência": "bg-amber-400"
-            };
-
-            barsContainer.innerHTML = Object.entries(feedbackData.blocks).map(([label, count]) => {
+            document.getElementById('results-bars').innerHTML = FEEDBACK_BLOCKS.map(({ label, color }) => {
+                const count = Number(counts[label]) || 0;
                 const pct = total > 0 ? Math.round((count / total) * 100) : 0;
                 return `
                     <div>
                         <div class="flex justify-between text-xs font-semibold mb-1.5">
-                            <span class="text-slate-100">${label}</span>
+                            <span class="text-slate-100">${escapeHtml(label)}</span>
                             <span class="text-sky-300">${pct}% (${count})</span>
                         </div>
                         <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
-                            <div class="${colors[label]} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                            <div class="${color} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
                         </div>
                     </div>
                 `;
             }).join('');
 
-            const commentsContainer = document.getElementById('recent-comments');
-            commentsContainer.innerHTML = feedbackData.comments.slice(0, 4).map(c => `
-                <div class="p-3 rounded-xl bg-white/5 border border-white/10">
-                    <span class="font-bold text-teal-300 block mb-0.5">${c.perfil}</span>
-                    <p class="text-slate-200 leading-relaxed">"${c.text}"</p>
-                </div>
-            `).join('');
+            const comments = Array.isArray(results && results.comentarios) ? results.comentarios : [];
+            document.getElementById('recent-comments').innerHTML = comments.length
+                ? comments.slice(0, 4).map(c => `
+                    <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                        <span class="font-bold text-teal-300 block mb-0.5">${escapeHtml(c.perfil)}</span>
+                        <p class="text-slate-200 leading-relaxed">"${escapeHtml(c.texto)}"</p>
+                    </div>
+                `).join('')
+                : '<p class="text-slate-400">Ainda não há comentários publicados.</p>';
         }
 
-        function submitFeedback(e) {
-            e.preventDefault();
-            const perfil = document.getElementById('fb-perfil').value;
-            const blocoRadio = document.querySelector('input[name="fb-bloco"]:checked');
-            const comentario = document.getElementById('fb-comentario').value.trim();
-
-            if (!blocoRadio) return;
-
-            const bloco = blocoRadio.value;
-            feedbackData.blocks[bloco] = (feedbackData.blocks[bloco] || 0) + 1;
-
-            if (comentario) {
-                feedbackData.comments.unshift({ perfil, text: comentario });
+        async function loadFeedbackResults() {
+            if (!isFeedbackConfigured()) {
+                console.warn(FEEDBACK_NOT_CONFIGURED_WARNING);
+                showFeedbackPanelMessage('Os resultados aparecerão aqui assim que o formulário estiver conectado à planilha do projeto.');
+                return;
             }
 
-            localStorage.setItem('unifesp_mar_feedback', JSON.stringify(feedbackData));
-            renderFeedbackDashboard();
+            showFeedbackPanelMessage('<i class="fa-solid fa-spinner fa-spin mr-1"></i> Carregando resultados...');
+            try {
+                const url = new URL(FEEDBACK_ENDPOINT.trim());
+                url.searchParams.set('t', Date.now()); // evita resultado em cache
+                const response = await fetch(url);
+                const data = await response.json();
+                if (!data.ok) throw new Error(data.erro || 'Resposta inválida do Apps Script.');
+                renderFeedbackDashboard(data.resultados);
+            } catch (error) {
+                console.error('Não foi possível carregar os resultados da avaliação:', error);
+                showFeedbackPanelMessage('Não foi possível carregar os resultados agora. Tente recarregar a página.');
+            }
+        }
 
-            document.getElementById('feedback-form').reset();
+        function setFeedbackSubmitting(isSubmitting) {
+            const button = document.getElementById('feedback-submit');
+            button.disabled = isSubmitting;
+            button.innerHTML = isSubmitting
+                ? '<i class="fa-solid fa-spinner fa-spin"></i> Enviando...'
+                : '<i class="fa-solid fa-paper-plane"></i> Enviar Avaliação';
+        }
+
+        function showFeedbackMessage(type, text = '') {
             const successBox = document.getElementById('feedback-success');
-            successBox.classList.remove('hidden');
-            setTimeout(() => successBox.classList.add('hidden'), 6000);
+            const errorBox = document.getElementById('feedback-error');
+            clearTimeout(feedbackSuccessTimer);
+            successBox.classList.add('hidden');
+            errorBox.classList.add('hidden');
+
+            if (type === 'success') {
+                successBox.classList.remove('hidden');
+                feedbackSuccessTimer = setTimeout(() => successBox.classList.add('hidden'), 6000);
+            } else if (type === 'error') {
+                document.getElementById('feedback-error-text').textContent = text;
+                errorBox.classList.remove('hidden');
+            }
+        }
+
+        async function submitFeedback(e) {
+            e.preventDefault();
+            const form = document.getElementById('feedback-form');
+            const blocoRadio = form.querySelector('input[name="fb-bloco"]:checked');
+            if (!blocoRadio) return;
+
+            if (!isFeedbackConfigured()) {
+                console.warn(FEEDBACK_NOT_CONFIGURED_WARNING);
+                showFeedbackMessage('error', 'O envio de respostas ainda não foi ativado neste site. Tente novamente mais tarde.');
+                return;
+            }
+
+            const payload = {
+                perfil: document.getElementById('fb-perfil').value,
+                bloco: blocoRadio.value,
+                clareza: document.getElementById('fb-clareza').value,
+                comentario: document.getElementById('fb-comentario').value.trim(),
+                website: document.getElementById('fb-website').value
+            };
+
+            showFeedbackMessage(null);
+            setFeedbackSubmitting(true);
+            try {
+                // Content-Type text/plain evita a requisição prévia (OPTIONS) de CORS,
+                // que o Apps Script não responde.
+                const response = await fetch(FEEDBACK_ENDPOINT.trim(), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: toAsciiJson(payload)
+                });
+                const data = await response.json();
+                if (!data.ok) throw new Error(data.erro || 'Resposta recusada pelo Apps Script.');
+
+                form.reset();
+                showFeedbackMessage('success');
+                if (data.resultados) {
+                    renderFeedbackDashboard(data.resultados);
+                } else {
+                    loadFeedbackResults();
+                }
+            } catch (error) {
+                console.error('Não foi possível enviar a avaliação:', error);
+                showFeedbackMessage('error', 'Verifique sua conexão e tente novamente em instantes.');
+            } finally {
+                setFeedbackSubmitting(false);
+            }
         }
 
         // 6. MODAL QR CODE E CÓPIA DE URL
@@ -1821,7 +1936,7 @@
             });
 
             renderMaterials();
-            renderFeedbackDashboard();
+            loadFeedbackResults();
         });
     </script>
 </body>
